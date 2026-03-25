@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>汤姆的AGENT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0f1419;
+        --surface: #1a2332;
+        --border: #2d3a4d;
+        --text: #e7ecf3;
+        --muted: #8b9cb3;
+        --accent: #3d8bfd;
+        --user-bubble: #1e3a5f;
+        --assistant-bubble: #252f3f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "DM Sans", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+      }
+      /* 对话框（消息区）上方：全宽淡化背景图，非独立插图 */
+      .chat-hero-bg {
+        width: 100%;
+        flex-shrink: 0;
+        min-height: 13rem;
+        max-height: min(36vh, 20rem);
+        border-bottom: 1px solid var(--border);
+        background-color: var(--bg);
+        background-image: linear-gradient(
+            180deg,
+            rgba(15, 20, 25, 0.78) 0%,
+            rgba(15, 20, 25, 0.88) 45%,
+            rgba(15, 20, 25, 0.96) 85%,
+            var(--bg) 100%
+          ),
+          url("/pic/claw.webp");
+        background-size: cover;
+        background-position: center center;
+        background-repeat: no-repeat;
+      }
+      header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.5rem;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .settings {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+      }
+      .settings label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .settings input {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 0.45rem 0.65rem;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        min-width: 12rem;
+      }
+      .settings input:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+      #chat {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.25rem;
+        max-width: 52rem;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .msg {
+        max-width: 85%;
+        padding: 0.75rem 1rem;
+        border-radius: 14px;
+        line-height: 1.55;
+        font-size: 0.9375rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .msg.user {
+        align-self: flex-end;
+        background: var(--user-bubble);
+        border: 1px solid var(--border);
+      }
+      .msg.assistant {
+        align-self: flex-start;
+        background: var(--assistant-bubble);
+        border: 1px solid var(--border);
+      }
+      .assistant-reasoning {
+        margin-bottom: 0.65rem;
+        padding: 0.5rem 0.65rem;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.22);
+        border: 1px solid rgba(45, 58, 77, 0.85);
+      }
+      .assistant-reasoning-label {
+        display: block;
+        font-size: 0.62rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--muted);
+        opacity: 0.75;
+        margin-bottom: 0.3rem;
+      }
+      .assistant-reasoning-body {
+        font-size: 0.78rem;
+        line-height: 1.5;
+        color: #6d8499;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .assistant-answer-label {
+        display: block;
+        font-size: 0.62rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--muted);
+        margin-bottom: 0.3rem;
+      }
+      .assistant-answer {
+        font-size: 0.9375rem;
+        line-height: 1.55;
+        color: var(--text);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .msg.tool {
+        align-self: stretch;
+        max-width: 100%;
+        background: #151c14;
+        border: 1px solid #2d4a2d;
+        font-family: ui-monospace, monospace;
+        font-size: 0.8125rem;
+      }
+      .msg .role {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 0.35rem;
+      }
+      .meta {
+        max-width: 52rem;
+        width: 100%;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .meta code {
+        color: var(--accent);
+        font-size: 0.7rem;
+        word-break: break-all;
+      }
+      footer {
+        padding: 1rem 1.25rem 1.25rem;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        max-width: 52rem;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .composer {
+        display: flex;
+        gap: 0.65rem;
+        align-items: flex-end;
+      }
+      #input {
+        flex: 1;
+        min-height: 3rem;
+        max-height: 10rem;
+        resize: vertical;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        font-family: inherit;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+      }
+      #input:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+      #send {
+        padding: 0.75rem 1.25rem;
+        border: none;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        font-size: 0.875rem;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      #send:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      #send:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 2rem 1rem;
+        font-size: 0.9rem;
+      }
+      #installBar {
+        max-width: 52rem;
+        width: 100%;
+        margin: 0 auto;
+        padding: 0 1.25rem 0.75rem;
+      }
+      #installBar .inner {
+        background: #2a2210;
+        border: 1px solid #6b5420;
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+      }
+      #installBar h2 {
+        margin: 0 0 0.5rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #e8c547;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      #installBar pre {
+        margin: 0 0 0.75rem;
+        padding: 0.65rem 0.75rem;
+        background: var(--bg);
+        border-radius: 8px;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        color: var(--text);
+      }
+      #installBar .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      #installBar button {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        cursor: pointer;
+        border: none;
+      }
+      #installBar .btn-approve {
+        background: #2d6a4f;
+        color: #fff;
+      }
+      #installBar .btn-reject {
+        background: var(--border);
+        color: var(--text);
+      }
+      #installBar button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      #runBar {
+        max-width: 52rem;
+        width: 100%;
+        margin: 0 auto;
+        padding: 0 1.25rem 0.75rem;
+      }
+      #runBar .inner {
+        background: #152238;
+        border: 1px solid #2a5080;
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+      }
+      #runBar h2 {
+        margin: 0 0 0.35rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #7eb8ff;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      #runBar .run-intro {
+        margin: 0 0 0.65rem;
+        font-size: 0.875rem;
+        color: var(--text);
+        line-height: 1.45;
+      }
+      #runBar h3 {
+        margin: 0.5rem 0 0.35rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      #runBar pre.run-reasoning-pre {
+        margin: 0;
+        padding: 0.55rem 0.65rem;
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 8px;
+        border: 1px solid rgba(45, 58, 77, 0.75);
+        font-size: 0.75rem;
+        line-height: 1.45;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: #6d8499;
+        max-height: 12rem;
+        overflow-y: auto;
+      }
+      #runBar pre.cmd-pre {
+        margin: 0;
+        padding: 0.65rem 0.75rem;
+        background: var(--bg);
+        border-radius: 8px;
+        font-family: ui-monospace, monospace;
+        border: 1px solid var(--border);
+        font-size: 0.875rem;
+        line-height: 1.45;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        color: var(--text);
+        max-height: 6rem;
+        overflow-y: auto;
+      }
+      #runBar .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+      }
+      #runBar button {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        cursor: pointer;
+        border: none;
+      }
+      #runBar .btn-approve {
+        background: #2d6a4f;
+        color: #fff;
+      }
+      #runBar .btn-reject {
+        background: var(--border);
+        color: var(--text);
+      }
+      #runBar button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>汤姆的AGENT</h1>
+      <div class="settings">
+        <label>
+          Ollama 地址
+          <input
+            id="ollamaBase"
+            type="text"
+            value="http://127.0.0.1:11434"
+            placeholder="http://127.0.0.1:11434"
+            autocomplete="off"
+          />
+        </label>
+        <label>
+          模型
+          <input id="model" type="text" value="deepseek-r1" autocomplete="off" />
+        </label>
+      </div>
+    </header>
+
+    <div class="chat-hero-bg" aria-hidden="true"></div>
+
+    <div id="chat" aria-live="polite">
+      <p class="empty" id="placeholder">在下方输入消息，回车或点击发送。</p>
+    </div>
+    <div class="meta" id="lastRequest" hidden>
+      <span id="lastMeta"></span>
+      <code id="lastUrl"></code>
+    </div>
+
+    <div id="installBar" hidden>
+      <div class="inner">
+        <h2>待确认的安装命令</h2>
+        <pre id="installCmdPrint" aria-live="polite"></pre>
+        <p style="margin: 0 0 0.65rem; font-size: 0.8rem; color: var(--muted)">
+          该命令会安装或变更依赖，需你确认后服务器才会执行；拒绝后对话会继续，由模型给出说明或替代方案。
+        </p>
+        <div class="actions">
+          <button type="button" class="btn-approve" id="approveInstall">
+            执行此命令
+          </button>
+          <button type="button" class="btn-reject" id="rejectInstall">
+            拒绝
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="runBar" hidden>
+      <div class="inner">
+        <h2>执行前确认</h2>
+        <p class="run-intro" id="runIntro">
+          下面将要执行该命令，请先查看上方的推理说明与将要执行的命令内容；确认无误后再点击执行。
+        </p>
+        <h3>推理 / 说明</h3>
+        <pre
+          id="runReasoningPrint"
+          class="run-reasoning-pre"
+          aria-live="polite"
+        ></pre>
+        <h3>将要执行的命令</h3>
+        <pre class="cmd-pre" id="runCmdPrint" aria-live="polite"></pre>
+        <div class="actions">
+          <button type="button" class="btn-approve" id="approveRun">
+            确认执行
+          </button>
+          <button type="button" class="btn-reject" id="rejectRun">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="composer">
+        <textarea
+          id="input"
+          rows="2"
+          placeholder="输入消息…"
+          autocomplete="off"
+        ></textarea>
+        <button type="button" id="send">发送</button>
+      </div>
+    </footer>
+
+    <script>
+      const chatEl = document.getElementById("chat");
+      const inputEl = document.getElementById("input");
+      const sendBtn = document.getElementById("send");
+      const ollamaBaseEl = document.getElementById("ollamaBase");
+      const modelEl = document.getElementById("model");
+      const lastRequestEl = document.getElementById("lastRequest");
+      const lastUrlEl = document.getElementById("lastUrl");
+      const lastMetaEl = document.getElementById("lastMeta");
+      const installBarEl = document.getElementById("installBar");
+      const installCmdPrintEl = document.getElementById("installCmdPrint");
+      const approveInstallBtn = document.getElementById("approveInstall");
+      const rejectInstallBtn = document.getElementById("rejectInstall");
+      const runBarEl = document.getElementById("runBar");
+      const runReasoningPrintEl = document.getElementById("runReasoningPrint");
+      const runCmdPrintEl = document.getElementById("runCmdPrint");
+      const approveRunBtn = document.getElementById("approveRun");
+      const rejectRunBtn = document.getElementById("rejectRun");
+
+      /** @type {{ role: string, content: string }[]} */
+      let messages = [];
+      /** @type {string | null} */
+      let pendingInstallCommand = null;
+      /** @type {string | null} */
+      let pendingRunCommand = null;
+      /** @type {string} */
+      let pendingRunReasoning = "";
+      let apiInFlight = false;
+
+      const TOOL_MARKER = "【命令执行结果】";
+
+      function escapeHtml(s) {
+        const d = document.createElement("div");
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      function appendMessage(role, content) {
+        const div = document.createElement("div");
+        div.className = "msg " + role;
+        const roleLabel = role === "user" ? "你" : "助手";
+        div.innerHTML =
+          '<div class="role">' +
+          roleLabel +
+          "</div>" +
+          escapeHtml(content);
+        chatEl.appendChild(div);
+      }
+
+      /** 与后端一致：以「【推理】\\n」开头，且用「\\n\\n」与最终作答分隔 */
+      function splitReasoningAndAnswer(raw) {
+        const t = raw == null ? "" : String(raw);
+        const marker = "【推理】";
+        if (t.indexOf(marker) !== 0) {
+          return { reasoning: null, answer: t };
+        }
+        let rest = t.slice(marker.length).replace(/^\r?\n/, "");
+        const sep = "\n\n";
+        const idx = rest.indexOf(sep);
+        if (idx === -1) {
+          return { reasoning: rest.trim(), answer: null };
+        }
+        return {
+          reasoning: rest.slice(0, idx).trim(),
+          answer: rest.slice(idx + sep.length).trim() || null,
+        };
+      }
+
+      function appendAssistantMessageSplit(content) {
+        const { reasoning, answer } = splitReasoningAndAnswer(content);
+        const div = document.createElement("div");
+        div.className = "msg assistant";
+        let html = '<div class="role">助手</div>';
+        if (reasoning) {
+          html +=
+            '<div class="assistant-reasoning"><span class="assistant-reasoning-label">推理</span><div class="assistant-reasoning-body">' +
+            escapeHtml(reasoning) +
+            "</div></div>";
+        }
+        const answerPart =
+          answer != null ? answer : reasoning ? null : content;
+        if (answerPart != null && answerPart !== "") {
+          if (reasoning) {
+            html += '<span class="assistant-answer-label">回答</span>';
+          }
+          html +=
+            '<div class="assistant-answer">' + escapeHtml(answerPart) + "</div>";
+        }
+        div.innerHTML = html;
+        chatEl.appendChild(div);
+      }
+
+      function appendToolBlock(content) {
+        const div = document.createElement("div");
+        div.className = "msg tool";
+        div.innerHTML =
+          '<div class="role">命令回传</div>' + escapeHtml(content);
+        chatEl.appendChild(div);
+      }
+
+      function renderChat() {
+        chatEl.innerHTML = "";
+        const visible = messages.filter(function (m) {
+          return m.role !== "system";
+        });
+        if (visible.length === 0) {
+          chatEl.innerHTML =
+            '<p class="empty" id="placeholder">在下方输入消息，回车或点击发送。</p>';
+          return;
+        }
+        for (let i = 0; i < messages.length; i++) {
+          const m = messages[i];
+          if (m.role === "system") continue;
+          if (m.role === "user" && m.content.indexOf(TOOL_MARKER) === 0) {
+            appendToolBlock(m.content);
+          } else if (m.role === "user") {
+            appendMessage("user", m.content);
+          } else {
+            appendAssistantMessageSplit(m.content);
+          }
+        }
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      function syncInputLock() {
+        const lockInput =
+          apiInFlight || !!pendingInstallCommand || !!pendingRunCommand;
+        inputEl.disabled = lockInput;
+        sendBtn.disabled = lockInput;
+        approveInstallBtn.disabled =
+          apiInFlight || !pendingInstallCommand;
+        rejectInstallBtn.disabled =
+          apiInFlight || !pendingInstallCommand;
+        approveRunBtn.disabled = apiInFlight || !pendingRunCommand;
+        rejectRunBtn.disabled = apiInFlight || !pendingRunCommand;
+      }
+
+      function clearPendingRun() {
+        pendingRunCommand = null;
+        pendingRunReasoning = "";
+        runBarEl.hidden = true;
+        runReasoningPrintEl.textContent = "";
+        runCmdPrintEl.textContent = "";
+        syncInputLock();
+      }
+
+      function showPendingRun(cmd, reasoning) {
+        clearPendingInstall();
+        pendingRunCommand = String(cmd);
+        pendingRunReasoning = reasoning != null ? String(reasoning) : "";
+        runBarEl.hidden = false;
+        runReasoningPrintEl.textContent = pendingRunReasoning;
+        runCmdPrintEl.textContent = pendingRunCommand;
+        console.log("[待确认执行命令]", pendingRunCommand);
+        syncInputLock();
+      }
+
+      function showPendingInstall(cmd) {
+        clearPendingRun();
+        pendingInstallCommand = String(cmd);
+        installBarEl.hidden = false;
+        installCmdPrintEl.textContent = pendingInstallCommand;
+        console.log("[待确认安装命令]", pendingInstallCommand);
+        syncInputLock();
+      }
+
+      function clearPendingInstall() {
+        pendingInstallCommand = null;
+        installBarEl.hidden = true;
+        installCmdPrintEl.textContent = "";
+        syncInputLock();
+      }
+
+      /**
+       * @param {Record<string, unknown>} [extra]
+       * @param {{ thinkingLabel?: string, rollbackUserOnError?: boolean, holdInstallCmd?: string, holdRunCmd?: string, holdRunReasoning?: string }} [opts]
+       */
+      async function callChatApi(extra, opts) {
+        opts = opts || {};
+        const thinkingLabel =
+          opts.thinkingLabel ||
+          "正在思考或执行命令…（deepseek-r1 等推理模型可能需数分钟，请稍候）";
+        const rollbackUser = opts.rollbackUserOnError;
+        const holdInstallCmd = opts.holdInstallCmd || null;
+        const holdRunCmd = opts.holdRunCmd || null;
+        const holdRunReasoning = opts.holdRunReasoning || "";
+
+        apiInFlight = true;
+        syncInputLock();
+
+        const thinking = document.createElement("div");
+        thinking.className = "msg assistant";
+        thinking.innerHTML =
+          '<div class="role">助手</div><em style="color:var(--muted)">' +
+          escapeHtml(thinkingLabel) +
+          "</em>";
+        chatEl.appendChild(thinking);
+        chatEl.scrollTop = chatEl.scrollHeight;
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              Object.assign(
+                {
+                  messages: messages,
+                  model: modelEl.value.trim() || "deepseek-r1",
+                  ollama_base: ollamaBaseEl.value.trim() || null,
+                },
+                extra || {}
+              )
+            ),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          thinking.remove();
+
+          if (!res.ok) {
+            const detail =
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail || data);
+            appendMessage("assistant", "错误 (" + res.status + "): " + detail);
+            if (rollbackUser) messages.pop();
+            renderChat();
+            if (holdInstallCmd) showPendingInstall(holdInstallCmd);
+            if (holdRunCmd) showPendingRun(holdRunCmd, holdRunReasoning);
+            return;
+          }
+
+          if (Array.isArray(data.messages)) {
+            messages = data.messages;
+          }
+          renderChat();
+
+          lastUrlEl.textContent = data.ollama_url || "";
+          const rounds =
+            typeof data.command_rounds === "number" ? data.command_rounds : 0;
+          lastMetaEl.textContent =
+            "本次请求 Ollama：" +
+            (rounds > 0 ? "（执行命令 " + rounds + " 次） " : "");
+          lastRequestEl.hidden = !data.ollama_url;
+
+          if (data.awaiting_install_confirm && data.pending_command) {
+            showPendingInstall(String(data.pending_command));
+          } else if (data.awaiting_run_confirm && data.pending_command) {
+            showPendingRun(
+              String(data.pending_command),
+              data.reasoning_preview != null ? data.reasoning_preview : ""
+            );
+          } else {
+            clearPendingInstall();
+            clearPendingRun();
+            inputEl.focus();
+          }
+        } catch (e) {
+          thinking.remove();
+          appendMessage(
+            "assistant",
+            "网络错误: " + (e && e.message ? e.message : String(e))
+          );
+          if (rollbackUser) messages.pop();
+          renderChat();
+          if (holdInstallCmd) showPendingInstall(holdInstallCmd);
+          if (holdRunCmd) showPendingRun(holdRunCmd, holdRunReasoning);
+        } finally {
+          apiInFlight = false;
+          syncInputLock();
+        }
+      }
+
+      async function send() {
+        if (pendingInstallCommand || pendingRunCommand) return;
+
+        const text = inputEl.value.trim();
+        if (!text) return;
+
+        inputEl.value = "";
+        messages.push({ role: "user", content: text });
+        renderChat();
+
+        await callChatApi(null, { rollbackUserOnError: true });
+      }
+
+      approveInstallBtn.addEventListener("click", async function () {
+        if (!pendingInstallCommand || apiInFlight) return;
+        const cmd = pendingInstallCommand;
+        await callChatApi(
+          {
+            install_command_action: "approve",
+            pending_command: cmd,
+          },
+          {
+            thinkingLabel: "正在执行已确认的命令并继续对话…",
+            holdInstallCmd: cmd,
+          }
+        );
+      });
+
+      rejectInstallBtn.addEventListener("click", async function () {
+        if (!pendingInstallCommand || apiInFlight) return;
+        const cmd = pendingInstallCommand;
+        await callChatApi(
+          {
+            install_command_action: "reject",
+            pending_command: cmd,
+          },
+          {
+            thinkingLabel: "已拒绝安装命令，正在请模型继续…",
+            holdInstallCmd: cmd,
+          }
+        );
+      });
+
+      approveRunBtn.addEventListener("click", async function () {
+        if (!pendingRunCommand || apiInFlight) return;
+        const cmd = pendingRunCommand;
+        const reasoning = pendingRunReasoning;
+        await callChatApi(
+          {
+            run_command_action: "approve",
+            pending_command: cmd,
+          },
+          {
+            thinkingLabel: "正在执行已确认的命令并继续对话…",
+            holdRunCmd: cmd,
+            holdRunReasoning: reasoning,
+          }
+        );
+      });
+
+      rejectRunBtn.addEventListener("click", async function () {
+        if (!pendingRunCommand || apiInFlight) return;
+        const cmd = pendingRunCommand;
+        const reasoning = pendingRunReasoning;
+        await callChatApi(
+          {
+            run_command_action: "reject",
+            pending_command: cmd,
+          },
+          {
+            thinkingLabel: "已取消执行，正在请模型继续…",
+            holdRunCmd: cmd,
+            holdRunReasoning: reasoning,
+          }
+        );
+      });
+
+      sendBtn.addEventListener("click", send);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      });
+    </script>
+  </body>
+</html>
